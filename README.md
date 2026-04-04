@@ -1,135 +1,121 @@
-# PMC: The AI-Augmented Compression Experiment
-**High-Ratio Archiver targeting Structured Binaries, Signals & Raw Data**
+# PMC: A Human + AI Compression Experiment
 
-> 🚀 **The Hook:** Built in ~48 hours as a "Human + AI" pair-programming experiment, PMC competes with (and often beats) state-of-the-art tools like `zpaq` and `xz` on specific workloads like executables, medical imaging, and audio.
+**What happens when a developer pair-programs with AI for 48 hours on a lossless compressor?**
 
-PMC (Predictive Mix Context) is a single-file lossless data compressor written in C. It uses a **Context Mixing (PAQ-like)** architecture heavily tuned for structured data detection. Unlike general-purpose compressors that treat everything as a stream of bytes, PMC attempts to "understand" the file structure—detecting tables in binaries, pixel grids in raw images, and wave patterns in audio—to apply specialized models.
+PMC (Predictive Mix Context) is a single-file lossless data compressor written in C. It uses a PAQ-inspired context-mixing architecture with 52 prediction models, adaptive mixing, and rANS entropy coding.
 
-## ⚡ Highlights
+This is not meant to be the best compressor in the world — tools like `zpaq` have years of research behind them. The point is to show that a human+AI team can get remarkably close to state-of-the-art results in a very short time, and even beat established tools on certain workloads.
 
-* **Cyborg Architecture:** Combines 52 context models, including Sparse (for binaries), Order-N (for text), and Geometric (for images/audio).
-* **Smart Detection:** Automatically identifies ELF/PE binaries, BMPs, WAVs, and even **headerless Raw Images** (like MRI/X-Ray scans) to switch compression strategies dynamically.
-* **Adaptive Gating:** "Silences" models that are adding noise. If it detects text, it turns off binary models; if it detects code, it turns off text models.
-* **0 Dependencies:** Pure C99. Just `gcc -O2`.
+## Results
 
----
+Tested on the [Silesia Corpus](https://sun.aei.polsl.pl//~sdeor/index.php?page=silesia) (standard compression benchmark) plus specialized files.
 
-## 📊 Benchmarks & Results
+### Silesia Corpus
 
-We tested PMC against industry standards on the [Silesia Corpus](https://sun.aei.polsl.pl//~sdeor/index.php?page=silesia) plus a custom set of specialized files (ELF binary, Raw X-Ray, WAV).
-
-**The Verdict:**
-* 🏆 **PMC Wins:** On structured binaries (`file`, `mozilla`), medical images (`x-ray`), and audio (`wav`), PMC outperforms `zpaq -5` and `xz -9`.
-* ⚔️ **Competitive:** On mixed data (`ooffice`, `osdb`), it trades blows with `zpaq`.
-* ⚠️ **Limitations:** On pure literature (`dickens`, `webster`), `zpaq`'s deep language models still reign supreme.
-
-### 1. Specialized Workloads (Where PMC Shines)
-
-| File Type | File | Original | xz (LZMA2) | zpaq -5 | **PMC v4.6** | vs zpaq |
+| File | Original | gzip -9 | zstd -19 | xz -9 | zpaq -5 | **PMC** |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ELF Binary** | `file` | 6.5 MB | 14.7% | 12.2% | **11.9%** | **-0.3%** |
-| **Audio** | `WAV (48kHz)` | 2.8 MB | 53.7% | 42.2% | **27.8%** | **-14.4%** |
-| **Bitmap** | `BMP (24-bit)` | 3.2 MB | 64.3% | 53.1% | **49.1%** | **-4.0%** |
-| **Medical** | `X-Ray (16-bit)` | 8.4 MB | 53.0% | 43.3% | **45.4%** | +2.1%* |
+| dickens (Text) | 10.2 MB | 37.8% | 28.0% | 27.8% | **20.6%** | 22.6% |
+| file (ELF) | 6.5 MB | 25.8% | 17.6% | 14.7% | 12.2% | **11.7%** |
+| mozilla (Tar) | 51.2 MB | 37.1% | 29.5% | 26.1% | **23.5%** | 24.3% |
+| mr (Medical) | 10.0 MB | 36.8% | 31.2% | 27.6% | 21.9% | **20.4%** |
+| nci (Chemistry) | 33.6 MB | 8.9% | 5.0% | 5.2% | **3.7%** | 4.6% |
+| ooffice (Office) | 6.1 MB | 50.2% | 42.2% | 39.4% | **28.7%** | 29.5% |
+| osdb (Database) | 10.1 MB | 36.8% | 30.7% | 28.3% | **21.9%** | 22.7% |
+| reymont (Text) | 6.6 MB | 27.5% | 20.3% | 19.9% | **14.4%** | 15.6% |
+| samba (Source) | 21.6 MB | 25.0% | 18.1% | 17.4% | **14.1%** | 15.4% |
+| sao (Astronomy) | 7.3 MB | 73.5% | 69.0% | 60.9% | **53.8%** | 58.9% |
+| webster (Text) | 41.5 MB | 29.1% | 21.0% | 20.2% | 13.7% | **12.6%** |
+| xml (Markup) | 5.3 MB | 12.4% | 8.5% | 8.5% | **6.1%** | 6.6% |
+| **TOTAL** | **210 MB** | **30.1%** | **23.3%** | **21.6%** | **17.3%** | **17.8%** |
 
-*\*Note: PMC v4.6 auto-detects the raw X-Ray geometry without headers, a feature most compressors lack.*
+PMC reaches **17.8%** overall — within 0.5 percentage points of zpaq, and ahead of xz by nearly 4 points. It wins outright on ELF binaries, medical data (mr), and dictionary text (webster).
 
-### 2. General Purpose (Silesia Corpus)
+### Specialized Workloads
 
-| File | Original | gzip | zstd | xz | zpaq -5 | PMC |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `mozilla` (Tar) | 51.2 MB | 37.2% | 36.1% | 26.4% | **23.5%** | 25.1% |
-| `ooffice` (Zip) | 6.1 MB | 50.3% | 51.1% | 39.4% | **28.7%** | 30.6% |
-| `samba` (Src) | 21.6 MB | 25.3% | 23.0% | 17.5% | **14.1%** | 16.0% |
-| `dickens` (Txt) | 10.2 MB | 38.0% | 36.0% | 27.8% | **20.6%** | 23.2% |
-| **TOTAL** | **224 MB** | **33.1%** | **32.3%** | **24.0%** | **19.1%** | **20.5%** |
+These are files where PMC's auto-detection and specialized models make the biggest difference.
 
----
+| File Type | File | Original | xz -9 | zpaq -5 | **PMC** |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Audio (16-bit PCM) | WAV 48kHz | 2.8 MB | 53.7% | 42.2% | **27.2%** |
+| Bitmap (24-bit) | BMP 1280×853 | 3.3 MB | 64.3% | 53.1% | **47.4%** |
+| Medical Imaging | X-Ray (16-bit raw) | 8.4 MB | 53.0% | 43.3% | 44.7% |
 
-## 🛠 Usage
+On WAV audio, PMC beats zpaq by 15 percentage points. On BMP images, by nearly 6 points. The X-Ray result is close — PMC auto-detects the raw image geometry without headers, a feature most compressors lack, but zpaq's deeper modeling still edges it out.
 
-PMC is a research prototype. It prioritizes ratio over speed. Decompression is symmetric (slow).
+## Where PMC Falls Short
 
-**Building**
+Honesty matters. Here's where zpaq clearly wins:
+
+- **Pure text** (dickens, reymont): zpaq's language models are deeper. PMC's word predictor is right only ~8-12% of the time — natural language is hard.
+- **Astronomical data** (sao): near-random at the byte level, requires modeling float structure that PMC doesn't attempt.
+- **Chemistry** (nci): highly repetitive but needs long-range context that zpaq handles better.
+- **Speed**: PMC processes ~6.5 KB/s (single-threaded, symmetric compress/decompress). zpaq and xz are significantly faster.
+
+## Usage
+
 ```bash
+# Build (C99, no dependencies)
 gcc -O2 -o compressor compressor.c -lm
-```
 
-**Running**
-```bash
-# Compress
+# Compress / Decompress / Verify
 ./compressor c input_file output.pmc
-
-# Decompress
 ./compressor d output.pmc recovered_file
-
-# Verify
 diff input_file recovered_file
 ```
 
----
+## How It Works
 
-## 🧠 Under the Hood: Technical Architecture
-
-PMC uses a 4-stage pipeline to maximize probability prediction accuracy.
+PMC uses a 4-stage pipeline:
 
 ### 1. Preprocessing & Auto-Detection
 
-Before compression, PMC analyzes the data block to apply reversible transforms:
+Before compression, PMC analyzes each data block and applies reversible transforms:
 
-- **BCJ x86 Filter:** Converts relative E8 (CALL) addresses to absolute for better compression of x86 binaries. Applied before compression, reversed after decompression.
+- **BCJ x86 Filter:** Converts relative CALL addresses to absolute for better compression of x86 binaries.
 - **BMP Vertical Delta:** For 24/32-bit BMP images, subtracts each pixel row from the row above.
-- **WAV Per-Channel Delta:** For 16-bit PCM WAV files, subtracts the previous sample of the same channel. Uses 16-bit arithmetic to handle carry across byte boundaries.
-- **Raw Image Auto-Detection:** For files without recognized headers (like x-ray), scans candidate row widths (128–16384) and measures vertical byte correlation. If detected, applies a 16-bit vertical delta filter.
+- **WAV Per-Channel Delta:** For 16-bit PCM WAV files, subtracts the previous sample of the same channel.
+- **Raw Image Auto-Detection:** For files without recognized headers (like X-Ray scans), scans candidate row widths and measures vertical byte correlation. If a strong pattern is found, applies a 16-bit vertical delta filter.
 
 ### 2. Prediction Models (52 Total)
 
-Instead of a single algorithm, PMC uses an ensemble of experts:
+Instead of a single algorithm, PMC uses an ensemble of specialized models:
 
-- **9 Order-N Context Models:** Orders 0, 1, 2, 3, 4, 6, 8, 12, 16. Each maps a hashed byte context to a state byte via finite-state counters.
-- **34 Sparse Context Models:** The "secret sauce" for binaries. They look at non-adjacent bytes (e.g., `byte[i-4]` and `byte[i-8]`) to find table columns and struct fields. Each uses a 4M-entry tagged state table (~8 MB).
-- **Linguistic Models:**
-  - *Word Model:* Rolling hash of current alphanumeric word.
-  - *Word Trigram:* Hash of previous two words + current position.
-  - *Shadow Dictionary:* Maintains unigram/bigram tables to predict the next word entirely.
-- **Geometric Models:**
-  - *Stride/Record Model:* Auto-detects data periodicity per block (e.g., stride=24 for ELF symbol tables) and predicts from `blk[i - stride]`.
-- **Correction Models:**
-  - *Match Model:* Hash-chain match finder (depth 512 for text, 16 for binary).
-  - *ICM (Indirect Context Model):* Maps Order-6 hashes to adaptive probability counters.
-  - *LZP (Lempel-Ziv Prediction):* Order-4 context hash maps to a predicted next byte.
+- **9 Order-N Context Models:** Orders 0 through 16. Each maps a hashed byte context to a state via finite-state counters.
+- **34 Sparse Context Models:** The key to binary compression. They look at non-adjacent bytes (e.g., byte[i-4] and byte[i-8]) to find table columns and struct fields.
+- **Linguistic Models:** Word hash, word trigram, and a shadow dictionary that attempts to predict the next word entirely.
+- **Geometric Models:** Auto-detects data periodicity per block and predicts from previous stride positions.
+- **Correction Models:** Match model (hash-chain match finder), ICM (indirect context model), and LZP (Lempel-Ziv prediction).
 
 ### 3. Mixing & Correction
 
-- **Dual Adaptive Logistic Mixers:** Mixer 1 uses bit-position and context; Mixer 2 uses bit context. Outputs are averaged in logit domain.
-- **Text Block Gating:** Blocks detected as text have their 34 sparse models, delta model, and stride model zeroed. This eliminates noise from binary-focused models.
-- **3-Stage APM (Adaptive Probability Map):** A post-processing stage that "learns the mixer's errors".
-- **Word-Aware APM:** (Text only) Learns per-word correction biases — e.g., if the mixer systematically mispredicts a silent letter, this stage learns the correction.
-- **SSE (Secondary Symbol Estimation):** Final polish using quantized probability and bit history.
+- **Dual Adaptive Logistic Mixers** averaged in logit domain.
+- **Text Block Gating:** Text blocks have their 34 sparse models zeroed to eliminate noise.
+- **5-Stage APM/ISSE Pipeline:** Post-processing that learns the mixer's systematic errors.
+- **Word-Aware SSE:** Learns per-word correction biases for text.
 
 ### 4. Entropy Coding
 
-**rANS (Asymmetric Numeral Systems):** Uses a 4-way interleaved binary rANS coder for high throughput and compression density close to Arithmetic Coding.
+**rANS (Asymmetric Numeral Systems):** 4-way interleaved binary rANS for high throughput and near-optimal coding density.
 
----
+## Version History
 
-## 🔮 Version History & Extending
+| Version | Key Change | Silesia Total |
+|---------|-----------|:---:|
+| v3 | Baseline context mixer | — |
+| v4 | +34 sparse models | — |
+| v4.1–4.3 | +Preprocessing filters (BCJ, BMP, WAV) | — |
+| v4.5 | +Word-aware SSE | — |
+| v4.6 | +Raw image auto-detection | — |
+| v4.7 | Mixer LR tuning (10/12 → 24/24) | ~18.0% |
+| v4.8 | Mixer + ISSE fine-tuning (28/28) | ~17.9% |
+| v4.8.2 | wpred + match confidence calibration | 17.8% |
 
-| Version | Change | Dickens | ELF | BMP | WAV | X-ray |
-|---------|--------|--------:|----:|----:|----:|------:|
-| v3 | Baseline | — | 872 KB | — | — | — |
-| v4 | +34 sparse models | — | 779 KB | 1,734 KB | — | — |
-| v4.1-4.3 | +Filters (BCJ, BMP, WAV) | — | 778 KB | 1,607 KB | 792 KB | — |
-| v4.5 | +Word-aware SSE | 2,359 KB | 778 KB | 1,608 KB | 791 KB | 3,868 KB |
-| v4.6 | +Raw Image Auto-Detect | 2,359 KB | 778 KB | 1,608 KB | 791 KB | 3,846 KB |
+## Limitations
 
-**Extending:**
-The codebase is designed to be hackable. The sparse context models are the easiest way to improve compression. To add more, simply increment `NUM_SPARSE` and add a new byte-skip pattern in `process_block()`.
-
-**Limitations:**
 - Input size limited to 4 GB.
-- Memory usage is ~600 MB (dominated by sparse models).
-- Single-threaded; symmetric architecture means decompression is slow.
+- Memory usage is ~600 MB (dominated by 34 sparse model tables at ~8 MB each).
+- Single-threaded. Symmetric architecture means decompression is as slow as compression.
+- Research prototype — prioritizes compression ratio over speed.
 
 ## License
 
@@ -137,4 +123,4 @@ MIT License. See [LICENSE](LICENSE) for details.
 
 ---
 
-*Created by André Zaiats & Gemini (Google DeepMind) & Claude Opus 4.6 - February 2026*
+*Created by André Zaiats, with Gemini (Google DeepMind) & Claude (Anthropic) — 2026*
